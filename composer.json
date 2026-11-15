@@ -1,0 +1,31 @@
+{
+  "name": "aminmh/developer-assistant-otel-laravel",
+  "description": "Laravel adapter for Indexr OpenTelemetry",
+  "type": "library",
+  "license": "Apache-2.0",
+  "require": {
+    "php": ">=8.1",
+    "illuminate/support": "^10.0 || ^11.0 || ^12.0",
+    "aminmh/developer-assistant-otel-core": "self.version"
+  },
+  "suggest": {
+    "open-telemetry/opentelemetry-auto-laravel": "^1.9 for native Laravel hook instrumentation (requires ext-opentelemetry)",
+    "open-telemetry/exporter-otlp": "^1.4 for OTLP HTTP/protobuf export",
+    "laravel/octane": "For Octane lifecycle reset integration"
+  },
+  "autoload": {
+    "psr-4": {
+      "Indexr\\Otel\\Laravel\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Indexr\\Otel\\Laravel\\IndexerOtelServiceProvider"
+      ]
+    },
+    "branch-alias": {
+      "dev-main": "0.1.x-dev"
+    }
+  }
+}
