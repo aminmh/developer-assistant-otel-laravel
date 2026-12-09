@@ -113,11 +113,11 @@ Laravel publishes `config/indexer-otel.php` with `php artisan vendor:publish --t
 
 `php artisan indexer:export --output=indexer-export.json` and `bin/console indexer:export --output=indexer-export.json` emit the version 1 static document validated by [indexer-export.schema.json](indexer-export.schema.json). They only inspect in-memory route/container/event/schedule/queue metadata and require no DB or network connection.
 
-### Browser telemetry (Laravel)
+### Browser telemetry
 
-Browser telemetry reports each screen view of the application: a route name, Web Vitals (LCP, INP, CLS), slow interactions, and the class names of JavaScript errors. It also lets Developer Assistant show which back-end requests a screen view sent. It is off by default and available in the Laravel adapter only.
+Browser telemetry reports each screen view of the application: a route name, Web Vitals (LCP, INP, CLS, and FCP and TTFB of the page load), slow interactions, and the class names of JavaScript errors. It also lets Developer Assistant show which back-end requests a screen view sent. It is off by default. The Laravel adapter registers its routes; any other PHP application, Symfony included, serves them with `BrowserEndpoint` (see *Without Laravel* below).
 
-1. Set `INDEXER_OTEL_BROWSER=true`. This registers two routes: `GET /_indexer/browser/script` (the snippet) and `POST /_indexer/browser` (the relay). Change the path with `INDEXER_OTEL_BROWSER_PATH`.
+1. Set `INDEXER_OTEL_BROWSER=true`. With Laravel, this registers two routes: `GET /_indexer/browser/script` (the snippet) and `POST /_indexer/browser` (the relay). Change the path with `INDEXER_OTEL_BROWSER_PATH`.
 2. Load the snippet in the application's layout, before the application's own scripts:
 
    ```html
@@ -130,8 +130,41 @@ Browser telemetry reports each screen view of the application: a route name, Web
    router.afterEach((to) => window.indexrBrowser?.setRoute(to.matched.at(-1)?.path ?? '(unknown)'));
    ```
 
-   Screens that are never named are reported as `(unknown)`.
+   Screens that are never named are reported as `(unknown)`. With React Router, call it from a component under the router with the matched route's `path`; with Angular, call it on `NavigationEnd` with the route config's `path` joined from the root.
 4. `INDEXER_OTEL_BROWSER_SAMPLE_RATE` sets the share of page loads that report (default `0.1`). If the front end is indexed as its own project, set `INDEXER_OTEL_BROWSER_PROJECT_ID` and `INDEXER_OTEL_BROWSER_REVISION_ID` to name it.
+
+#### Without Laravel
+
+Any PHP application serves the snippet and the relay with `Indexr\Otel\Core\BrowserEndpoint`, from `aminmh/developer-assistant-otel-core` alone. It reads the same `INDEXER_OTEL_BROWSER*` variables. Call it at the top of the front controller (`public/index.php`), before the framework boots:
+
+```php
+require __DIR__ . '/../vendor/autoload.php';
+
+if (Indexr\Otel\Core\BrowserEndpoint::fromEnvironment()?->serve()) {
+    return;
+}
+```
+
+`serve()` answers `GET /{path}/script` and `POST /{path}` and returns `true`; for every other request it returns `false` and reads nothing. To answer from a controller instead, call `handle($method, $uri, $headers, $cookies, $body)`: it returns `{status, headers, body}`, or `null` for a request that is not a browser telemetry request.
+
+- **Session cookie.** The relay accepts a batch only when the request carries the application's session cookie. It defaults to PHP's `session_name()` (`PHPSESSID`); set `INDEXER_OTEL_BROWSER_SESSION_COOKIE` when the application names its cookie differently (Symfony's `framework.session.name`, for example).
+- **Rate limit.** `BrowserEndpoint` does not rate-limit. Limit `POST /{path}` in the web server or proxy, as the Laravel adapter does with 120 requests a minute.
+- **The resource** (project, revision) comes from `OTEL_RESOURCE_ATTRIBUTES` or `INDEXER_PROJECT_ID` and the revision variables, as for server spans. Set `INDEXER_OTEL_PROJECT_ROOT` to read the Git revision from another folder.
+
+#### Bundling the snippet
+
+A front end built separately (Angular, React, Vue, Svelte) can bundle `packages/core/resources/browser.js` instead of loading it with a script tag. The snippet installs itself when it loads in a browser, reading `window.__INDEXR_BROWSER__`, so set that in a module imported before it (imports run in order; an assignment written above an `import` in the same file runs after it):
+
+```js
+// indexr-config.js
+window.__INDEXR_BROWSER__ = { endpoint: '/_indexer/browser', sampleRate: 0.1 };
+
+// main.js
+import './indexr-config.js';
+import './vendor/indexr/browser.js';
+```
+
+Then name screens with `window.indexrBrowser.setRoute(...)` as above. The batches still go to the relay path on the page's own origin, so the back end that serves the page, or a proxy in front of it, must route that path to `BrowserEndpoint` or the Laravel adapter.
 
 How it works and what it protects:
 
