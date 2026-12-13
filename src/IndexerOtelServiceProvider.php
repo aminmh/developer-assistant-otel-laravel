@@ -6,6 +6,7 @@ namespace Indexr\Otel\Laravel;
 
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Indexr\Otel\Core\BrowserEndpoint;
 use Indexr\Otel\Core\BrowserTelemetry;
 use Indexr\Otel\Core\ExceptionContext;
 use Indexr\Otel\Core\MethodHookManifestRefresher;
@@ -333,6 +334,7 @@ final class IndexerOtelServiceProvider extends ServiceProvider
                     $fromOwnPage = BrowserTelemetry::trustsRequest(
                         $request->headers->get('sec-fetch-site'),
                         $cookie !== '' && $request->cookies->has($cookie),
+                        BrowserEndpoint::devTrustEnabled(),
                     );
                     if ($fromOwnPage) {
                         $resource = (new ResourceDetector((string) config('indexer-otel.project_root', base_path())))->detect();
