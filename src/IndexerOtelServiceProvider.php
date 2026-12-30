@@ -7,6 +7,7 @@ namespace Indexr\Otel\Laravel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Indexr\Otel\Core\BrowserTelemetry;
+use Indexr\Otel\Core\BrowserTraceId;
 use Indexr\Otel\Core\ExceptionContext;
 use Indexr\Otel\Core\MethodHookManifestRefresher;
 use Indexr\Otel\Core\MethodHookRegistry;
@@ -212,6 +213,15 @@ final class IndexerOtelServiceProvider extends ServiceProvider
                 $state->recordRequestCompletion((int) $status, $state->finishRequestMeasurements(self::measurementSnapshot(false)));
             } catch (Throwable) {
                 $this->safeReset();
+                return;
+            }
+            try {
+                // Laravel's own environment: with a cached configuration, .env is not in the process environment.
+                $headers = BrowserTraceId::headers($state->request()->activeSpan()?->context(), $event->request->headers->get('origin'), ['APP_ENV' => (string) $this->app->environment()]);
+                foreach ($headers as $name => $value) {
+                    $event->response->headers->set($name, $value, false);       // added to what the application sends itself
+                }
+            } catch (Throwable) {
             }
         });
         // Terminating fires after the response was sent and before terminable middleware and terminating
