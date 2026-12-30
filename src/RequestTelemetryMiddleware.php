@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Indexr\Otel\Laravel;
 
 use Closure;
+use Indexr\Otel\Core\BrowserEndpoint;
 use Indexr\Otel\Core\BrowserTelemetry;
 use Indexr\Otel\Core\ServerRequestSpan;
 use Indexr\Otel\Core\TraceContext;
@@ -36,7 +37,7 @@ final class RequestTelemetryMiddleware
         }
         $cookie = (string) config('session.cookie', '');
         $hasSession = $cookie !== '' && property_exists($request, 'cookies') && is_object($request->cookies) && $request->cookies->has($cookie);
-        return BrowserTelemetry::trustsRequest($request->headers->get('sec-fetch-site'), $hasSession);
+        return BrowserTelemetry::trustsRequest($request->headers->get('sec-fetch-site'), $hasSession, BrowserEndpoint::devTrustEnabled());
     }
 
     public static function begin(RuntimeState $state, mixed $request): void
